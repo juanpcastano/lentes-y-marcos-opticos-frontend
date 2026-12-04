@@ -19,6 +19,12 @@ import type {
   LegacyReactTable,
 } from "@tanstack/react-table/legacy"
 import { Link } from "@tanstack/react-router"
+import {
+  alphabeticalSortOptions,
+  directionSortOptions,
+  numericSortOptions,
+} from "#/components/admin/sort-options"
+import type { SortOption } from "#/components/admin/sort-options"
 import { Button } from "#/components/ui/button"
 import {
   Collapsible,
@@ -100,31 +106,13 @@ const COLUMN_LABELS: Record<string, string> = {
   status: "Estado",
 }
 
-const SORT_OPTIONS: Record<string, { label: string; value: string }[]> = {
-  sku: [
-    { label: "SKU ascendente", value: "sku,asc" },
-    { label: "SKU descendente", value: "sku,desc" },
-  ],
-  name: [
-    { label: "De la A a la Z", value: "name,asc" },
-    { label: "De la Z a la A", value: "name,desc" },
-  ],
-  brand: [
-    { label: "De la A a la Z", value: "brand,asc" },
-    { label: "De la Z a la A", value: "brand,desc" },
-  ],
-  price: [
-    { label: "Menor a mayor", value: "price,asc" },
-    { label: "Mayor a menor", value: "price,desc" },
-  ],
-  stock: [
-    { label: "Menor a mayor", value: "stock,asc" },
-    { label: "Mayor a menor", value: "stock,desc" },
-  ],
-  status: [
-    { label: "Ascendente", value: "status,asc" },
-    { label: "Descendente", value: "status,desc" },
-  ],
+const SORT_OPTIONS: Record<string, SortOption[]> = {
+  sku: alphabeticalSortOptions("sku"),
+  name: alphabeticalSortOptions("name"),
+  brand: alphabeticalSortOptions("brand"),
+  price: numericSortOptions("price"),
+  stock: numericSortOptions("stock"),
+  status: directionSortOptions("status"),
 }
 
 const statusLabels: Record<ProductStatus, string> = {

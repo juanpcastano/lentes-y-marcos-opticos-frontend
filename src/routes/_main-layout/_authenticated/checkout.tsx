@@ -1,21 +1,21 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router"
-import { useQuery, useMutation } from "@tanstack/react-query"
-import { useState, useEffect } from "react"
-import { format } from "date-fns"
-import { es } from "date-fns/locale"
-import { MapPin, Plus, X } from "lucide-react"
-import createCartQueryOptions from "#/query-options/cart"
-import createAddressesQueryOptions, {
-  useAddAddress,
-} from "#/query-options/addresses"
-import createShippingDatesQueryOptions from "#/query-options/shipping-dates"
-import { createOrder, formatCop } from "#/services/orders"
-import { cartLineKey } from "#/services/cart"
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { useEffect, useRef, useState } from "react"
+import { MapPin, Plus, Store } from "lucide-react"
+import createCartQueryOptions, { CART_QUERY_KEY } from "#/query-options/cart"
+import createAddressesQueryOptions from "#/query-options/addresses"
+import { useCreateMockPaidOrder } from "#/query-options/orders"
+import { cartLineKey, clearCart } from "#/services/cart"
+import { formatCop } from "#/services/orders"
+import type { CheckoutResult, DeliveryMethod } from "#/services/orders"
+import { AddressFormDialog } from "#/components/address-form"
+import { WompiMockDialog } from "#/components/checkout/wompi-mock-dialog"
+import { WelcomeOverlay } from "#/components/welcome-overlay"
 import { Button } from "#/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card"
-import { Input } from "#/components/ui/input"
 import { Label } from "#/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "#/components/ui/radio-group"
+import { Separator } from "#/components/ui/separator"
 import { toast } from "#/hooks/use-toast"
 
 export const Route = createFileRoute("/_main-layout/_authenticated/checkout")({
@@ -24,303 +24,291 @@ export const Route = createFileRoute("/_main-layout/_authenticated/checkout")({
 
 function RouteComponent() {
   const navigate = useNavigate()
-  const { data: cart } = useQuery(createCartQueryOptions())
-  const { data: addresses } = useQuery(createAddressesQueryOptions())
-  const { data: shippingDates } = useQuery(createShippingDatesQueryOptions())
-  const addAddressMutation = useAddAddress()
+  const queryClient = useQueryClient()
+  const { data: cart, isLoading: cartLoading } = useQuery(
+    createCartQueryOptions(),
+  )
+  const { data: addresses = [], isLoading: addressesLoading } = useQuery(
+    createAddressesQueryOptions(),
+  )
+  const createOrder = useCreateMockPaidOrder()
 
-  const [selectedAddressId, setSelectedAddressId] = useState<string>("")
-  const [selectedDate, setSelectedDate] = useState<string>("")
-  const [showAddAddress, setShowAddAddress] = useState(false)
-  const [newLabel, setNewLabel] = useState("")
-  const [newStreet, setNewStreet] = useState("")
-  const [newDetails, setNewDetails] = useState("")
-  const [addressErrors, setAddressErrors] = useState<{
-    label?: string
-    street?: string
-  }>({})
-  const [submitting, setSubmitting] = useState(false)
+  const [deliveryMethod, setDeliveryMethod] =
+    useState<DeliveryMethod>("DELIVERY")
+  const [selectedAddressId, setSelectedAddressId] = useState("")
+  const [addressFormOpen, setAddressFormOpen] = useState(false)
+  const [paymentOpen, setPaymentOpen] = useState(false)
+  const [completedOrder, setCompletedOrder] = useState<CheckoutResult | null>(
+    null,
+  )
+  const orderSuccessRef = useRef(false)
 
   useEffect(() => {
-    if (cart && cart.items.length === 0) {
+    if (
+      !cartLoading &&
+      cart &&
+      cart.items.length === 0 &&
+      !orderSuccessRef.current
+    ) {
       navigate({ to: "/cart" })
     }
-  }, [cart, navigate])
+  }, [cart, cartLoading, navigate])
 
   useEffect(() => {
-    if (addresses && addresses.length > 0 && !selectedAddressId) {
-      const defaultAddr = addresses.find((a) => a.isDefault)
-      setSelectedAddressId(defaultAddr?.id ?? addresses[0].id)
-    }
-  }, [addresses, selectedAddressId])
+    if (!completedOrder) return
+    const timer = window.setTimeout(() => {
+      navigate({
+        to: "/myaccount/orders/$id",
+        params: { id: completedOrder.orderId },
+      })
+    }, 1800)
+    return () => window.clearTimeout(timer)
+  }, [completedOrder, navigate])
 
   useEffect(() => {
-    if (shippingDates && shippingDates.length > 0 && !selectedDate) {
-      setSelectedDate(shippingDates[0])
+    if (deliveryMethod !== "DELIVERY") return
+    if (selectedAddressId) {
+      const selected = addresses.find(
+        (address) => address.id === selectedAddressId,
+      )
+      if (selected && !selected.cityActive) {
+        setSelectedAddressId("")
+      }
+      return
     }
-  }, [shippingDates, selectedDate])
+    const usable = addresses.filter((address) => address.cityActive)
+    if (usable.length > 0) {
+      const defaultAddress = usable.find((address) => address.isDefault)
+      setSelectedAddressId(defaultAddress?.id ?? usable[0].id)
+    }
+  }, [addresses, deliveryMethod, selectedAddressId])
 
-  function handleSaveAddress() {
-    const errors: { label?: string; street?: string } = {}
-    if (!newLabel.trim()) errors.label = "El nombre es obligatorio"
-    if (!newStreet.trim()) errors.street = "La dirección es obligatoria"
-    setAddressErrors(errors)
-    if (Object.keys(errors).length > 0) return
+  const selectedAddress = addresses.find(
+    (address) => address.id === selectedAddressId && address.cityActive,
+  )
+  const hasUnusableAddresses = addresses.some((address) => !address.cityActive)
+  const needsAddress = deliveryMethod === "DELIVERY"
+  const canPay =
+    !!cart &&
+    cart.items.length > 0 &&
+    (!needsAddress || !!selectedAddress) &&
+    !createOrder.isPending
 
-    addAddressMutation.mutate(
+  function handlePay() {
+    if (!cart || cart.items.length === 0) return
+    if (needsAddress && !selectedAddress) {
+      toast({
+        variant: "destructive",
+        title: "Selecciona una dirección de entrega",
+        description: hasUnusableAddresses
+          ? "Tu ciudad ya no está disponible para domicilio. Actualiza la dirección para continuar."
+          : undefined,
+      })
+      return
+    }
+    setPaymentOpen(true)
+  }
+
+  function handleConfirmPayment() {
+    if (!cart) return
+    createOrder.mutate(
       {
-        label: newLabel.trim(),
-        street: newStreet.trim(),
-        details: newDetails.trim(),
+        items: cart.items.map((item) => ({
+          productId: item.productId,
+          quantity: item.quantity,
+        })),
+        deliveryMethod,
+        addressId: needsAddress ? selectedAddressId : undefined,
       },
       {
-        onSuccess: (updatedAddresses) => {
-          const newAddr = updatedAddresses[updatedAddresses.length - 1]
-          setSelectedAddressId(newAddr.id)
-          setShowAddAddress(false)
-          setNewLabel("")
-          setNewStreet("")
-          setNewDetails("")
-          toast({ variant: "success", title: "Dirección agregada" })
+        onSuccess: async (result) => {
+          orderSuccessRef.current = true
+          setPaymentOpen(false)
+          setCompletedOrder(result)
+          await clearCart()
+          await queryClient.invalidateQueries({ queryKey: CART_QUERY_KEY })
+        },
+        onError: (error) => {
+          setPaymentOpen(false)
+          toast({
+            variant: "destructive",
+            title: "No se pudo procesar el pedido",
+            description: error.message,
+          })
         },
       },
     )
   }
 
-  function handleCancelAddAddress() {
-    setShowAddAddress(false)
-    setNewLabel("")
-    setNewStreet("")
-    setNewDetails("")
-    setAddressErrors({})
+  if (completedOrder) {
+    return (
+      <WelcomeOverlay
+        open
+        title="¡Pedido confirmado!"
+        subtitle={`Pedido ${completedOrder.orderNumber} pagado. Te llevamos al detalle…`}
+      />
+    )
   }
 
-  const placeOrderMutation = useMutation({
-    mutationFn: createOrder,
-    onSuccess: (order) => {
-      navigate({
-        to: "/checkout/redirect",
-        search: { orderId: order.id },
-      })
-    },
-    onError: () => {
-      toast({
-        variant: "destructive",
-        title: "Error al procesar el pedido",
-      })
-      setSubmitting(false)
-    },
-  })
-
-  function handlePlaceOrder() {
-    if (!selectedAddressId || !selectedDate) {
-      toast({
-        variant: "destructive",
-        title: "Selecciona una dirección y una fecha de envío",
-      })
-      return
-    }
-    if (!cart || cart.items.length === 0) return
-
-    const address = addresses?.find((a) => a.id === selectedAddressId)
-    if (!address) return
-
-    setSubmitting(true)
-    placeOrderMutation.mutate({
-      items: cart.items.map((i) => ({
-        name: i.name,
-        quantity: i.quantity,
-        price: i.unitPrice,
-      })),
-      shippingAddress: {
-        id: address.id,
-        label: address.label,
-        street: address.street,
-        details: address.details,
-      },
-      shippingDate: selectedDate,
-    })
+  if (cartLoading || addressesLoading) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-8">
+        <div className="h-8 w-48 animate-pulse rounded bg-muted" />
+        <div className="mt-6 h-64 w-full animate-pulse rounded-xl bg-muted" />
+      </div>
+    )
   }
 
-  if (!cart || !addresses || !shippingDates) return null
-
-  const daysAway = selectedDate
-    ? Math.ceil(
-        (new Date(selectedDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24),
-      )
-    : 0
-  const blocked = submitting || placeOrderMutation.isPending
+  if (!cart) return null
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-8">
+    <div className="mx-auto max-w-3xl px-4 py-8">
       <div className="mb-6">
-        <h1 className="text-2xl font-bold">Finalizar Compra</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">
+          Finalizar compra
+        </h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Revisa tus datos de entrega y confirma el pago.
+        </p>
       </div>
 
       <div className="flex flex-col gap-6">
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <MapPin className="size-5" />
-              Dirección de envío
-            </CardTitle>
+            <CardTitle className="text-lg">Método de entrega</CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            {!showAddAddress && addresses.length > 0 && (
-              <RadioGroup
-                value={selectedAddressId}
-                onValueChange={setSelectedAddressId}
-              >
-                {addresses.map((addr) => (
-                  <Label
-                    key={addr.id}
-                    className="flex cursor-pointer items-start gap-3 rounded-lg border p-4 has-[:checked]:border-primary has-[:checked]:bg-primary/5"
-                  >
-                    <RadioGroupItem value={addr.id} className="mt-1" />
-                    <div className="grid gap-0.5">
-                      <span className="font-medium">{addr.label}</span>
-                      <span className="text-sm text-muted-foreground">
-                        {addr.street}
-                      </span>
-                      {addr.details && (
-                        <span className="text-sm text-muted-foreground">
-                          {addr.details}
-                        </span>
-                      )}
-                    </div>
-                  </Label>
-                ))}
-              </RadioGroup>
-            )}
+          <CardContent>
+            <RadioGroup
+              value={deliveryMethod}
+              onValueChange={(value) =>
+                setDeliveryMethod(value as DeliveryMethod)
+              }
+              className="grid gap-3 sm:grid-cols-2"
+            >
+              <Label className="flex cursor-pointer items-start gap-3 rounded-lg border p-4 has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+                <RadioGroupItem value="DELIVERY" className="mt-1" />
+                <div className="grid gap-0.5">
+                  <span className="flex items-center gap-2 font-medium">
+                    <MapPin className="size-4" />
+                    Domicilio
+                  </span>
+                  <span className="text-sm text-muted-foreground">
+                    Entrega en la dirección que elijas.
+                  </span>
+                </div>
+              </Label>
+              <Label className="flex cursor-pointer items-start gap-3 rounded-lg border p-4 has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+                <RadioGroupItem value="PICKUP" className="mt-1" />
+                <div className="grid gap-0.5">
+                  <span className="flex items-center gap-2 font-medium">
+                    <Store className="size-4" />
+                    Recoger en tienda
+                  </span>
+                  <span className="text-sm text-muted-foreground">
+                    Te avisaremos cuando esté listo.
+                  </span>
+                </div>
+              </Label>
+            </RadioGroup>
+          </CardContent>
+        </Card>
 
-            {!showAddAddress && (
+        {needsAddress ? (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Dirección de entrega</CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-3">
+              {addresses.length > 0 ? (
+                <RadioGroup
+                  value={selectedAddressId}
+                  onValueChange={setSelectedAddressId}
+                >
+                  {addresses.map((address) => (
+                    <Label
+                      key={address.id}
+                      className={`flex items-start gap-3 rounded-lg border p-4 has-[:checked]:border-primary has-[:checked]:bg-primary/5 ${
+                        address.cityActive
+                          ? "cursor-pointer"
+                          : "cursor-not-allowed opacity-60"
+                      }`}
+                    >
+                      <RadioGroupItem
+                        value={address.id}
+                        className="mt-1"
+                        disabled={!address.cityActive}
+                      />
+                      <div className="grid gap-0.5">
+                        <span className="font-medium">{address.label}</span>
+                        <span className="text-sm text-muted-foreground">
+                          {address.street}
+                          {address.details ? `, ${address.details}` : ""}
+                        </span>
+                        <span className="text-sm text-muted-foreground">
+                          {address.cityName}
+                        </span>
+                        {!address.cityActive && (
+                          <span className="text-sm font-medium text-amber-700 dark:text-amber-400">
+                            Ciudad no disponible para entrega
+                          </span>
+                        )}
+                      </div>
+                    </Label>
+                  ))}
+                </RadioGroup>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Todavía no tienes direcciones guardadas.
+                </p>
+              )}
+              {hasUnusableAddresses && (
+                <p className="text-sm text-amber-700 dark:text-amber-400">
+                  Tienes direcciones en ciudades que ya no están disponibles
+                  para entrega. Actualízalas en{" "}
+                  <Link
+                    to="/myaccount/addresses"
+                    className="font-medium underline"
+                  >
+                    Mi cuenta → Direcciones
+                  </Link>
+                  .
+                </p>
+              )}
               <Button
+                type="button"
                 variant="outline"
                 size="sm"
                 className="w-fit gap-2"
-                onClick={() => setShowAddAddress(true)}
+                onClick={() => setAddressFormOpen(true)}
               >
                 <Plus className="size-4" />
-                Agregar nueva dirección
+                Agregar dirección
               </Button>
-            )}
-
-            {showAddAddress && (
-              <div className="grid gap-3 rounded-lg border p-4">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium">Nueva dirección</span>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="size-6"
-                    onClick={handleCancelAddAddress}
-                  >
-                    <X className="size-4" />
-                  </Button>
-                </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="addr-label">Nombre</Label>
-                  <Input
-                    id="addr-label"
-                    placeholder="Casa, Oficina, etc."
-                    value={newLabel}
-                    onChange={(e) => setNewLabel(e.target.value)}
-                  />
-                  {addressErrors.label && (
-                    <p className="text-sm text-destructive">
-                      {addressErrors.label}
-                    </p>
-                  )}
-                </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="addr-street">Dirección</Label>
-                  <Input
-                    id="addr-street"
-                    placeholder="Carrera 5 # 12-34"
-                    value={newStreet}
-                    onChange={(e) => setNewStreet(e.target.value)}
-                  />
-                  {addressErrors.street && (
-                    <p className="text-sm text-destructive">
-                      {addressErrors.street}
-                    </p>
-                  )}
-                </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="addr-details">Detalles</Label>
-                  <Input
-                    id="addr-details"
-                    placeholder="Apto, piso, etc. (opcional)"
-                    value={newDetails}
-                    onChange={(e) => setNewDetails(e.target.value)}
-                  />
-                </div>
-                <div className="flex gap-2">
-                  <Button
-                    size="sm"
-                    onClick={handleSaveAddress}
-                    disabled={addAddressMutation.isPending}
-                  >
-                    Guardar
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={handleCancelAddAddress}
-                  >
-                    Cancelar
-                  </Button>
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Fecha de envío</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            <RadioGroup value={selectedDate} onValueChange={setSelectedDate}>
-              {shippingDates.map((date) => {
-                const d = new Date(date + "T00:00:00")
-                const dayName = format(d, "EEEE", { locale: es })
-                const dateFormatted = format(d, "d 'de' MMMM", { locale: es })
-                return (
-                  <Label
-                    key={date}
-                    className="flex cursor-pointer items-center gap-3 rounded-lg border p-3 has-[:checked]:border-primary has-[:checked]:bg-primary/5"
-                  >
-                    <RadioGroupItem value={date} />
-                    <div className="grid gap-0.5">
-                      <span className="text-sm font-medium capitalize">
-                        {dayName}
-                      </span>
-                      <span className="text-sm text-muted-foreground">
-                        {dateFormatted}
-                      </span>
-                    </div>
-                  </Label>
-                )
-              })}
-            </RadioGroup>
-            {selectedDate && (
+            </CardContent>
+          </Card>
+        ) : (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Recogida en la óptica</CardTitle>
+            </CardHeader>
+            <CardContent className="flex items-start gap-3">
+              <Store className="mt-0.5 size-5 text-primary" />
               <p className="text-sm text-muted-foreground">
-                Tu pedido llegará en {daysAway} día{daysAway !== 1 ? "s" : ""}
+                Te avisaremos cuando el pedido esté listo para recoger.
               </p>
-            )}
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        )}
 
         <Card>
           <CardHeader>
             <CardTitle className="text-lg">Resumen del pedido</CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-col gap-2">
+          <CardContent className="flex flex-col gap-3">
             {cart.items.map((item) => (
               <div
                 key={cartLineKey(item.productId)}
-                className="flex justify-between text-sm"
+                className="flex items-start justify-between gap-4 text-sm"
               >
                 <span className="text-muted-foreground">
                   {item.name}{" "}
@@ -328,14 +316,24 @@ function RouteComponent() {
                     x {item.quantity}
                   </span>
                 </span>
-                <span className="tabular-nums">
+                <span className="shrink-0 tabular-nums">
                   {formatCop(item.lineTotal)}
                 </span>
               </div>
             ))}
-            <div className="border-t pt-2 mt-1 flex justify-between">
+            <Separator />
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">Subtotal</span>
+              <span className="tabular-nums">{formatCop(cart.subtotal)}</span>
+            </div>
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">Envío</span>
+              <span className="tabular-nums">{formatCop(0)}</span>
+            </div>
+            <Separator />
+            <div className="flex justify-between">
               <span className="font-medium">Total</span>
-              <span className="font-semibold tabular-nums">
+              <span className="text-lg font-semibold tabular-nums">
                 {formatCop(cart.subtotal)}
               </span>
             </div>
@@ -345,12 +343,25 @@ function RouteComponent() {
         <Button
           size="lg"
           className="w-full"
-          disabled={blocked}
-          onClick={handlePlaceOrder}
+          disabled={!canPay}
+          onClick={handlePay}
         >
-          {blocked ? "Procesando..." : "Pagar"}
+          Pagar con Wompi
         </Button>
       </div>
+
+      <AddressFormDialog
+        open={addressFormOpen}
+        onOpenChange={setAddressFormOpen}
+        onSaved={(saved) => setSelectedAddressId(saved.id)}
+      />
+      <WompiMockDialog
+        open={paymentOpen}
+        onOpenChange={setPaymentOpen}
+        total={cart.subtotal}
+        pending={createOrder.isPending}
+        onConfirm={handleConfirmPayment}
+      />
     </div>
   )
 }

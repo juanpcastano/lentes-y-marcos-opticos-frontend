@@ -4,6 +4,7 @@ import { useSuspenseQuery } from "@tanstack/react-query"
 import { MapPin, Plus, Pencil, Trash2 } from "lucide-react"
 import createAddressesQueryOptions, {
   useDeleteAddress,
+  useSetDefaultAddress,
 } from "#/query-options/addresses"
 import type { Address } from "#/services/addresses"
 import { AddressFormDialog } from "#/components/address-form"
@@ -24,6 +25,7 @@ function RouteComponent() {
   const [editing, setEditing] = useState<Address | undefined>(undefined)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const deleteMutation = useDeleteAddress()
+  const setDefaultMutation = useSetDefaultAddress()
 
   const openAdd = () => {
     setEditing(undefined)
@@ -71,6 +73,22 @@ function RouteComponent() {
               address={address}
               onEdit={() => openEdit(address)}
               onDelete={() => setDeletingId(address.id)}
+              onSetDefault={() =>
+                setDefaultMutation.mutate(address.id, {
+                  onSuccess: () =>
+                    toast({
+                      variant: "success",
+                      title: "Dirección predeterminada actualizada",
+                    }),
+                  onError: () =>
+                    toast({
+                      variant: "destructive",
+                      title:
+                        "No se pudo actualizar la dirección predeterminada",
+                    }),
+                })
+              }
+              settingDefault={setDefaultMutation.isPending}
             />
           ))}
         </div>
@@ -99,10 +117,14 @@ function AddressCard({
   address,
   onEdit,
   onDelete,
+  onSetDefault,
+  settingDefault,
 }: {
   address: Address
   onEdit: () => void
   onDelete: () => void
+  onSetDefault: () => void
+  settingDefault: boolean
 }) {
   return (
     <Card>
@@ -116,8 +138,23 @@ function AddressCard({
                 Por defecto
               </span>
             )}
+            {!address.cityActive && (
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                Ciudad no disponible
+              </span>
+            )}
           </div>
           <div className="flex gap-2">
+            {!address.isDefault && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={onSetDefault}
+                disabled={settingDefault}
+              >
+                Usar por defecto
+              </Button>
+            )}
             <Button variant="ghost" size="sm" onClick={onEdit}>
               <Pencil className="size-4" />
               Editar
@@ -133,6 +170,13 @@ function AddressCard({
         <div className="grid gap-0.5 text-sm text-muted-foreground">
           <span>{address.street}</span>
           {address.details && <span>{address.details}</span>}
+          <span>{address.cityName}</span>
+          {!address.cityActive && (
+            <span className="text-amber-700 dark:text-amber-400">
+              Actualiza la dirección con una ciudad activa para poder usarla en
+              domicilio.
+            </span>
+          )}
         </div>
       </CardContent>
     </Card>

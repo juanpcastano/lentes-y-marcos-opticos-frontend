@@ -1,9 +1,40 @@
 import { createFileRoute, Link } from "@tanstack/react-router"
-import { Badge, Boxes, Images, Plug, Presentation, Tags } from "lucide-react"
+import {
+  Badge,
+  Boxes,
+  Images,
+  MapPin,
+  Plug,
+  Presentation,
+  ShoppingBag,
+  Tags,
+} from "lucide-react"
 import { Button } from "#/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card"
 
 export const Route = createFileRoute("/admin/")({ component: AdminDashboard })
+
+const sections = [
+  {
+    title: "Catálogo",
+    description: "Productos, taxonomías y contenido visual de la tienda.",
+    items: [
+      { to: "/admin/products", label: "Productos", icon: Boxes },
+      { to: "/admin/categories", label: "Categorías", icon: Tags },
+      { to: "/admin/brands", label: "Marcas", icon: Badge },
+      { to: "/admin/gallery", label: "Galería", icon: Images },
+      { to: "/admin/hero", label: "Hero", icon: Presentation },
+      { to: "/admin/integracion", label: "Integración", icon: Plug },
+    ],
+  },
+  {
+    title: "Operación",
+    description: "Pedidos, entregas y configuración de la operación diaria.",
+    items: [
+      { to: "/admin/orders", label: "Pedidos", icon: ShoppingBag },
+      { to: "/admin/cities", label: "Ciudades", icon: MapPin },
+    ],
+  },
+] as const
 
 function AdminDashboard() {
   return (
@@ -14,91 +45,38 @@ function AdminDashboard() {
         </p>
         <h1 className="mt-2 text-4xl font-semibold tracking-tight">Resumen</h1>
         <p className="mt-2 max-w-xl text-muted-foreground">
-          Gestiona el catálogo y prepara la tienda para la siguiente jornada de
-          ventas.
+          Gestiona el catálogo, los pedidos y la operación diaria de la tienda.
         </p>
       </header>
 
-      <section>
-        <h2 className="mb-4 text-3xl font-semibold">Productos</h2>
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Button
-            asChild
-            size="lg"
-            className="h-24 justify-start px-6 text-2xl"
-          >
-            <Link to="/admin/products">
-              <Boxes className="size-8 pr-2" />
-              Productos
-            </Link>
-          </Button>
-          <Button
-            asChild
-            size="lg"
-            variant="outline"
-            className="h-24 justify-start px-6 text-2xl"
-          >
-            <Link to="/admin/categories">
-              <Tags className="size-8 pr-2" />
-              Categorías
-            </Link>
-          </Button>
-          <Button
-            asChild
-            size="lg"
-            variant="outline"
-            className="h-24 justify-start px-6 text-2xl"
-          >
-            <Link to="/admin/brands">
-              <Badge className="size-8 pr-2" />
-              Marcas
-            </Link>
-          </Button>
-          <Button
-            asChild
-            size="lg"
-            variant="outline"
-            className="h-24 justify-start px-6 text-2xl"
-          >
-            <Link to="/admin/gallery">
-              <Images className="size-8 pr-2" />
-              Galería
-            </Link>
-          </Button>
-          <Button
-            asChild
-            size="lg"
-            variant="outline"
-            className="h-24 justify-start px-6 text-2xl"
-          >
-            <Link to="/admin/hero">
-              <Presentation className="size-8 pr-2" />
-              Hero
-            </Link>
-          </Button>
-          <Button
-            asChild
-            size="lg"
-            variant="outline"
-            className="h-24 justify-start px-6 text-2xl"
-          >
-            <Link to="/admin/integracion">
-              <Plug className="size-8 pr-2" />
-              Integración
-            </Link>
-          </Button>
-        </div>
-      </section>
-
-      <Card className="mt-8 border-primary/15 bg-primary/5 shadow-none">
-        <CardHeader>
-          <CardTitle>Próximamente</CardTitle>
-        </CardHeader>
-        <CardContent className="text-sm text-muted-foreground">
-          Los pedidos y citas aparecerán aquí cuando sus fases de backend estén
-          listas.
-        </CardContent>
-      </Card>
+      <div className="flex flex-col gap-10">
+        {sections.map((section) => (
+          <section key={section.title}>
+            <div className="mb-4">
+              <h2 className="text-3xl font-semibold">{section.title}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {section.description}
+              </p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-3">
+              {section.items.map((item) => (
+                <Button
+                  key={item.to}
+                  asChild
+                  size="lg"
+                  variant="outline"
+                  className="h-24 justify-start px-6 text-2xl"
+                >
+                  <Link to={item.to}>
+                    <item.icon className="size-8 pr-2" />
+                    {item.label}
+                  </Link>
+                </Button>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
     </div>
   )
 }

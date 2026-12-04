@@ -1,5 +1,11 @@
 import { ApiError, api } from "#/lib/api"
 import type { ProductFacets } from "#/services/products"
+import type {
+  DeliveryMethod,
+  OrderAddress,
+  OrderItem,
+  OrderStatus,
+} from "#/services/orders"
 
 export interface AdminImage {
   id: string
@@ -72,6 +78,36 @@ export interface TaxonomyInput {
   tagline?: string
   imageUrl?: string
   isFeatured?: boolean
+}
+
+export interface AdminOrderSummary {
+  id: string
+  orderNumber: string
+  customerPhone: string
+  status: OrderStatus
+  deliveryMethod: DeliveryMethod
+  total: number
+  currency: string
+  createdAt: string
+  itemCount: number
+}
+
+export interface AdminOrderDetail {
+  id: string
+  orderNumber: string
+  customerPhone: string
+  status: OrderStatus
+  deliveryMethod: DeliveryMethod
+  recipientName: string | null
+  contactPhone: string | null
+  address: OrderAddress | null
+  subtotal: number
+  shippingCost: number
+  total: number
+  currency: string
+  paidAt: string | null
+  createdAt: string
+  items: OrderItem[]
 }
 
 export interface AdminHeroAction {
@@ -416,6 +452,26 @@ export function updateAdminBrand(id: string, input: TaxonomyInput) {
 
 export function deleteAdminBrand(id: string) {
   return api.delete<void>(`/admin/brands/${id}`)
+}
+
+export async function listAdminOrders(params?: {
+  status?: OrderStatus
+  search?: string
+  sort?: string
+  page?: number
+  size?: number
+}): Promise<PageResponse<AdminOrderSummary>> {
+  const query = new URLSearchParams()
+  if (params?.status) query.set("status", params.status)
+  if (params?.search?.trim()) query.set("search", params.search.trim())
+  if (params?.sort) query.set("sort", params.sort)
+  query.set("page", String(params?.page ?? 0))
+  query.set("size", String(params?.size ?? 20))
+  return api.get<PageResponse<AdminOrderSummary>>(`/admin/orders?${query}`)
+}
+
+export function getAdminOrder(id: string) {
+  return api.get<AdminOrderDetail>(`/admin/orders/${id}`)
 }
 
 export function listAdminHeroSlides() {

@@ -4,7 +4,9 @@ import {
   Boxes,
   Images,
   LayoutDashboard,
+  MapPin,
   Presentation,
+  ShoppingBag,
   Tags,
   Store,
   Tag,
@@ -139,6 +141,35 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                   <Link to="/admin/integracion">
                     <Plug />
                     Integración
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+        <SidebarGroup>
+          <SidebarGroupLabel>Operación</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  isActive={location.pathname.startsWith("/admin/orders")}
+                >
+                  <Link to="/admin/orders">
+                    <ShoppingBag />
+                    Pedidos
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  isActive={location.pathname === "/admin/cities"}
+                >
+                  <Link to="/admin/cities">
+                    <MapPin />
+                    Ciudades
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>

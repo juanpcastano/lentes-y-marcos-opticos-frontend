@@ -1,20 +1,24 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query"
 import {
+  getAdminOrder,
   getAdminProduct,
   fetchAdminProductFacets,
   listAdminBrands,
   listAdminCategories,
   listAdminHeroSlides,
+  listAdminOrders,
   getSoftixSyncRun,
   listAdminProducts,
   listSoftixSyncRuns,
 } from "#/services/admin"
 import type { ProductStatus } from "#/services/admin"
+import type { OrderStatus } from "#/services/orders"
 
 export const ADMIN_PRODUCTS_QUERY_KEY = ["admin", "products"] as const
 export const ADMIN_CATEGORIES_QUERY_KEY = ["admin", "categories"] as const
 export const ADMIN_BRANDS_QUERY_KEY = ["admin", "brands"] as const
 export const ADMIN_HERO_SLIDES_QUERY_KEY = ["admin", "hero-slides"] as const
+export const ADMIN_ORDERS_QUERY_KEY = ["admin", "orders"] as const
 export const ADMIN_SYNC_RUNS_QUERY_KEY = [
   "admin",
   "integration",
@@ -73,6 +77,27 @@ export function createAdminHeroSlidesQueryOptions() {
   return queryOptions({
     queryKey: ADMIN_HERO_SLIDES_QUERY_KEY,
     queryFn: listAdminHeroSlides,
+  })
+}
+
+export function createAdminOrdersQueryOptions(params?: {
+  status?: OrderStatus
+  search?: string
+  sort?: string
+  page?: number
+  size?: number
+}) {
+  return queryOptions({
+    queryKey: [...ADMIN_ORDERS_QUERY_KEY, params],
+    queryFn: () => listAdminOrders(params),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function createAdminOrderQueryOptions(id: string) {
+  return queryOptions({
+    queryKey: [...ADMIN_ORDERS_QUERY_KEY, id],
+    queryFn: () => getAdminOrder(id),
   })
 }
 

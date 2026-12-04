@@ -41,7 +41,7 @@ export function RegistrationDocumentForm({
     const seen = new Set<string>()
     const result: DocumentType[] = []
     for (const type of documentTypes) {
-      const id = (type.id ?? "").trim().toUpperCase()
+      const id = type.id.trim().toUpperCase()
       if (!allowed.has(id) || seen.has(id)) continue
       seen.add(id)
       result.push({ ...type, id })
@@ -88,7 +88,7 @@ export function RegistrationDocumentForm({
               )}
               {documentTypeOptions.map((type) => (
                 <SelectItem key={type.id} value={type.id}>
-                  {type.name ?? type.id}
+                  {type.name}
                 </SelectItem>
               ))}
             </SelectContent>

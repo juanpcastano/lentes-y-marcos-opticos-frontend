@@ -23,7 +23,7 @@ export default function createAddressesQueryOptions() {
 
 export function useAddAddress() {
   const queryClient = useQueryClient()
-  return useMutation<Address[], Error, AddressInput>({
+  return useMutation<Address, Error, AddressInput>({
     mutationFn: (input) => addAddress(input),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ADDRESSES_QUERY_KEY })
@@ -33,7 +33,7 @@ export function useAddAddress() {
 
 export function useUpdateAddress() {
   const queryClient = useQueryClient()
-  return useMutation<Address[], Error, { id: string; input: AddressInput }>({
+  return useMutation<Address, Error, { id: string; input: AddressInput }>({
     mutationFn: ({ id, input }) => updateAddress(id, input),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ADDRESSES_QUERY_KEY })
@@ -43,7 +43,7 @@ export function useUpdateAddress() {
 
 export function useDeleteAddress() {
   const queryClient = useQueryClient()
-  return useMutation<Address[], Error, string>({
+  return useMutation<void, Error, string>({
     mutationFn: (id) => deleteAddress(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ADDRESSES_QUERY_KEY })
@@ -53,7 +53,7 @@ export function useDeleteAddress() {
 
 export function useSetDefaultAddress() {
   const queryClient = useQueryClient()
-  return useMutation<Address[], Error, string>({
+  return useMutation<Address, Error, string>({
     mutationFn: (id) => setDefaultAddress(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ADDRESSES_QUERY_KEY })

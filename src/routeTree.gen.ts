@@ -16,9 +16,11 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as MainLayoutRouteImport } from './routes/_main-layout'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as MainLayoutIndexRouteImport } from './routes/_main-layout/index'
+import { Route as AdminOrdersRouteImport } from './routes/admin/orders'
 import { Route as AdminIntegracionRouteImport } from './routes/admin/integracion'
 import { Route as AdminHeroRouteImport } from './routes/admin/hero'
 import { Route as AdminGalleryRouteImport } from './routes/admin/gallery'
+import { Route as AdminCitiesRouteImport } from './routes/admin/cities'
 import { Route as AdminCategoriesRouteImport } from './routes/admin/categories'
 import { Route as AdminBrandsRouteImport } from './routes/admin/brands'
 import { Route as MainLayoutCategoriesRouteImport } from './routes/_main-layout/categories'
@@ -27,8 +29,10 @@ import { Route as MainLayoutBrandsRouteImport } from './routes/_main-layout/bran
 import { Route as MainLayoutAppointmentsRouteImport } from './routes/_main-layout/appointments'
 import { Route as MainLayoutAuthenticatedRouteImport } from './routes/_main-layout/_authenticated'
 import { Route as AdminProductsIndexRouteImport } from './routes/admin/products/index'
+import { Route as AdminOrdersIndexRouteImport } from './routes/admin/orders.index'
 import { Route as AdminProductsNewRouteImport } from './routes/admin/products/new'
 import { Route as AdminProductsIdRouteImport } from './routes/admin/products/$id'
+import { Route as AdminOrdersIdRouteImport } from './routes/admin/orders.$id'
 import { Route as MainLayoutProductIdRouteImport } from './routes/_main-layout/product.$id'
 import { Route as MainLayoutAuthenticatedMyaccountRouteImport } from './routes/_main-layout/_authenticated/myaccount'
 import { Route as MainLayoutAuthenticatedCheckoutRouteImport } from './routes/_main-layout/_authenticated/checkout'
@@ -39,7 +43,8 @@ import { Route as MainLayoutAuthenticatedMyaccountProfileRouteImport } from './r
 import { Route as MainLayoutAuthenticatedMyaccountOrdersRouteImport } from './routes/_main-layout/_authenticated/myaccount/orders'
 import { Route as MainLayoutAuthenticatedMyaccountAppointmentsRouteImport } from './routes/_main-layout/_authenticated/myaccount/appointments'
 import { Route as MainLayoutAuthenticatedMyaccountAddressesRouteImport } from './routes/_main-layout/_authenticated/myaccount/addresses'
-import { Route as MainLayoutAuthenticatedCheckoutRedirectRouteImport } from './routes/_main-layout/_authenticated/checkout/redirect'
+import { Route as MainLayoutAuthenticatedMyaccountOrdersIndexRouteImport } from './routes/_main-layout/_authenticated/myaccount/orders.index'
+import { Route as MainLayoutAuthenticatedMyaccountOrdersIdRouteImport } from './routes/_main-layout/_authenticated/myaccount/orders.$id'
 
 const SignupRoute = SignupRouteImport.update({
   id: '/signup',
@@ -75,6 +80,11 @@ const MainLayoutIndexRoute = MainLayoutIndexRouteImport.update({
   path: '/',
   getParentRoute: () => MainLayoutRoute,
 } as any)
+const AdminOrdersRoute = AdminOrdersRouteImport.update({
+  id: '/orders',
+  path: '/orders',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminIntegracionRoute = AdminIntegracionRouteImport.update({
   id: '/integracion',
   path: '/integracion',
@@ -88,6 +98,11 @@ const AdminHeroRoute = AdminHeroRouteImport.update({
 const AdminGalleryRoute = AdminGalleryRouteImport.update({
   id: '/gallery',
   path: '/gallery',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminCitiesRoute = AdminCitiesRouteImport.update({
+  id: '/cities',
+  path: '/cities',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminCategoriesRoute = AdminCategoriesRouteImport.update({
@@ -129,6 +144,11 @@ const AdminProductsIndexRoute = AdminProductsIndexRouteImport.update({
   path: '/products/',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminOrdersIndexRoute = AdminOrdersIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminOrdersRoute,
+} as any)
 const AdminProductsNewRoute = AdminProductsNewRouteImport.update({
   id: '/products/new',
   path: '/products/new',
@@ -138,6 +158,11 @@ const AdminProductsIdRoute = AdminProductsIdRouteImport.update({
   id: '/products/$id',
   path: '/products/$id',
   getParentRoute: () => AdminRoute,
+} as any)
+const AdminOrdersIdRoute = AdminOrdersIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => AdminOrdersRoute,
 } as any)
 const MainLayoutProductIdRoute = MainLayoutProductIdRouteImport.update({
   id: '/product/$id',
@@ -198,11 +223,17 @@ const MainLayoutAuthenticatedMyaccountAddressesRoute =
     path: '/addresses',
     getParentRoute: () => MainLayoutAuthenticatedMyaccountRoute,
   } as any)
-const MainLayoutAuthenticatedCheckoutRedirectRoute =
-  MainLayoutAuthenticatedCheckoutRedirectRouteImport.update({
-    id: '/redirect',
-    path: '/redirect',
-    getParentRoute: () => MainLayoutAuthenticatedCheckoutRoute,
+const MainLayoutAuthenticatedMyaccountOrdersIndexRoute =
+  MainLayoutAuthenticatedMyaccountOrdersIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => MainLayoutAuthenticatedMyaccountOrdersRoute,
+  } as any)
+const MainLayoutAuthenticatedMyaccountOrdersIdRoute =
+  MainLayoutAuthenticatedMyaccountOrdersIdRouteImport.update({
+    id: '/$id',
+    path: '/$id',
+    getParentRoute: () => MainLayoutAuthenticatedMyaccountOrdersRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
@@ -217,24 +248,29 @@ export interface FileRoutesByFullPath {
   '/categories': typeof MainLayoutCategoriesRoute
   '/admin/brands': typeof AdminBrandsRoute
   '/admin/categories': typeof AdminCategoriesRoute
+  '/admin/cities': typeof AdminCitiesRoute
   '/admin/gallery': typeof AdminGalleryRoute
   '/admin/hero': typeof AdminHeroRoute
   '/admin/integracion': typeof AdminIntegracionRoute
+  '/admin/orders': typeof AdminOrdersRouteWithChildren
   '/admin/': typeof AdminIndexRoute
   '/cart': typeof MainLayoutAuthenticatedCartRoute
-  '/checkout': typeof MainLayoutAuthenticatedCheckoutRouteWithChildren
+  '/checkout': typeof MainLayoutAuthenticatedCheckoutRoute
   '/myaccount': typeof MainLayoutAuthenticatedMyaccountRouteWithChildren
   '/product/$id': typeof MainLayoutProductIdRoute
+  '/admin/orders/$id': typeof AdminOrdersIdRoute
   '/admin/products/$id': typeof AdminProductsIdRoute
   '/admin/products/new': typeof AdminProductsNewRoute
+  '/admin/orders/': typeof AdminOrdersIndexRoute
   '/admin/products/': typeof AdminProductsIndexRoute
-  '/checkout/redirect': typeof MainLayoutAuthenticatedCheckoutRedirectRoute
   '/myaccount/addresses': typeof MainLayoutAuthenticatedMyaccountAddressesRoute
   '/myaccount/appointments': typeof MainLayoutAuthenticatedMyaccountAppointmentsRoute
-  '/myaccount/orders': typeof MainLayoutAuthenticatedMyaccountOrdersRoute
+  '/myaccount/orders': typeof MainLayoutAuthenticatedMyaccountOrdersRouteWithChildren
   '/myaccount/profile': typeof MainLayoutAuthenticatedMyaccountProfileRoute
   '/myaccount/softix': typeof MainLayoutAuthenticatedMyaccountSoftixRoute
   '/myaccount/': typeof MainLayoutAuthenticatedMyaccountIndexRoute
+  '/myaccount/orders/$id': typeof MainLayoutAuthenticatedMyaccountOrdersIdRoute
+  '/myaccount/orders/': typeof MainLayoutAuthenticatedMyaccountOrdersIndexRoute
 }
 export interface FileRoutesByTo {
   '/forgot-password': typeof ForgotPasswordRoute
@@ -247,23 +283,26 @@ export interface FileRoutesByTo {
   '/categories': typeof MainLayoutCategoriesRoute
   '/admin/brands': typeof AdminBrandsRoute
   '/admin/categories': typeof AdminCategoriesRoute
+  '/admin/cities': typeof AdminCitiesRoute
   '/admin/gallery': typeof AdminGalleryRoute
   '/admin/hero': typeof AdminHeroRoute
   '/admin/integracion': typeof AdminIntegracionRoute
   '/admin': typeof AdminIndexRoute
   '/cart': typeof MainLayoutAuthenticatedCartRoute
-  '/checkout': typeof MainLayoutAuthenticatedCheckoutRouteWithChildren
+  '/checkout': typeof MainLayoutAuthenticatedCheckoutRoute
   '/product/$id': typeof MainLayoutProductIdRoute
+  '/admin/orders/$id': typeof AdminOrdersIdRoute
   '/admin/products/$id': typeof AdminProductsIdRoute
   '/admin/products/new': typeof AdminProductsNewRoute
+  '/admin/orders': typeof AdminOrdersIndexRoute
   '/admin/products': typeof AdminProductsIndexRoute
-  '/checkout/redirect': typeof MainLayoutAuthenticatedCheckoutRedirectRoute
   '/myaccount/addresses': typeof MainLayoutAuthenticatedMyaccountAddressesRoute
   '/myaccount/appointments': typeof MainLayoutAuthenticatedMyaccountAppointmentsRoute
-  '/myaccount/orders': typeof MainLayoutAuthenticatedMyaccountOrdersRoute
   '/myaccount/profile': typeof MainLayoutAuthenticatedMyaccountProfileRoute
   '/myaccount/softix': typeof MainLayoutAuthenticatedMyaccountSoftixRoute
   '/myaccount': typeof MainLayoutAuthenticatedMyaccountIndexRoute
+  '/myaccount/orders/$id': typeof MainLayoutAuthenticatedMyaccountOrdersIdRoute
+  '/myaccount/orders': typeof MainLayoutAuthenticatedMyaccountOrdersIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -279,25 +318,30 @@ export interface FileRoutesById {
   '/_main-layout/categories': typeof MainLayoutCategoriesRoute
   '/admin/brands': typeof AdminBrandsRoute
   '/admin/categories': typeof AdminCategoriesRoute
+  '/admin/cities': typeof AdminCitiesRoute
   '/admin/gallery': typeof AdminGalleryRoute
   '/admin/hero': typeof AdminHeroRoute
   '/admin/integracion': typeof AdminIntegracionRoute
+  '/admin/orders': typeof AdminOrdersRouteWithChildren
   '/_main-layout/': typeof MainLayoutIndexRoute
   '/admin/': typeof AdminIndexRoute
   '/_main-layout/_authenticated/cart': typeof MainLayoutAuthenticatedCartRoute
-  '/_main-layout/_authenticated/checkout': typeof MainLayoutAuthenticatedCheckoutRouteWithChildren
+  '/_main-layout/_authenticated/checkout': typeof MainLayoutAuthenticatedCheckoutRoute
   '/_main-layout/_authenticated/myaccount': typeof MainLayoutAuthenticatedMyaccountRouteWithChildren
   '/_main-layout/product/$id': typeof MainLayoutProductIdRoute
+  '/admin/orders/$id': typeof AdminOrdersIdRoute
   '/admin/products/$id': typeof AdminProductsIdRoute
   '/admin/products/new': typeof AdminProductsNewRoute
+  '/admin/orders/': typeof AdminOrdersIndexRoute
   '/admin/products/': typeof AdminProductsIndexRoute
-  '/_main-layout/_authenticated/checkout/redirect': typeof MainLayoutAuthenticatedCheckoutRedirectRoute
   '/_main-layout/_authenticated/myaccount/addresses': typeof MainLayoutAuthenticatedMyaccountAddressesRoute
   '/_main-layout/_authenticated/myaccount/appointments': typeof MainLayoutAuthenticatedMyaccountAppointmentsRoute
-  '/_main-layout/_authenticated/myaccount/orders': typeof MainLayoutAuthenticatedMyaccountOrdersRoute
+  '/_main-layout/_authenticated/myaccount/orders': typeof MainLayoutAuthenticatedMyaccountOrdersRouteWithChildren
   '/_main-layout/_authenticated/myaccount/profile': typeof MainLayoutAuthenticatedMyaccountProfileRoute
   '/_main-layout/_authenticated/myaccount/softix': typeof MainLayoutAuthenticatedMyaccountSoftixRoute
   '/_main-layout/_authenticated/myaccount/': typeof MainLayoutAuthenticatedMyaccountIndexRoute
+  '/_main-layout/_authenticated/myaccount/orders/$id': typeof MainLayoutAuthenticatedMyaccountOrdersIdRoute
+  '/_main-layout/_authenticated/myaccount/orders/': typeof MainLayoutAuthenticatedMyaccountOrdersIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -313,24 +357,29 @@ export interface FileRouteTypes {
     | '/categories'
     | '/admin/brands'
     | '/admin/categories'
+    | '/admin/cities'
     | '/admin/gallery'
     | '/admin/hero'
     | '/admin/integracion'
+    | '/admin/orders'
     | '/admin/'
     | '/cart'
     | '/checkout'
     | '/myaccount'
     | '/product/$id'
+    | '/admin/orders/$id'
     | '/admin/products/$id'
     | '/admin/products/new'
+    | '/admin/orders/'
     | '/admin/products/'
-    | '/checkout/redirect'
     | '/myaccount/addresses'
     | '/myaccount/appointments'
     | '/myaccount/orders'
     | '/myaccount/profile'
     | '/myaccount/softix'
     | '/myaccount/'
+    | '/myaccount/orders/$id'
+    | '/myaccount/orders/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/forgot-password'
@@ -343,6 +392,7 @@ export interface FileRouteTypes {
     | '/categories'
     | '/admin/brands'
     | '/admin/categories'
+    | '/admin/cities'
     | '/admin/gallery'
     | '/admin/hero'
     | '/admin/integracion'
@@ -350,16 +400,18 @@ export interface FileRouteTypes {
     | '/cart'
     | '/checkout'
     | '/product/$id'
+    | '/admin/orders/$id'
     | '/admin/products/$id'
     | '/admin/products/new'
+    | '/admin/orders'
     | '/admin/products'
-    | '/checkout/redirect'
     | '/myaccount/addresses'
     | '/myaccount/appointments'
-    | '/myaccount/orders'
     | '/myaccount/profile'
     | '/myaccount/softix'
     | '/myaccount'
+    | '/myaccount/orders/$id'
+    | '/myaccount/orders'
   id:
     | '__root__'
     | '/_main-layout'
@@ -374,25 +426,30 @@ export interface FileRouteTypes {
     | '/_main-layout/categories'
     | '/admin/brands'
     | '/admin/categories'
+    | '/admin/cities'
     | '/admin/gallery'
     | '/admin/hero'
     | '/admin/integracion'
+    | '/admin/orders'
     | '/_main-layout/'
     | '/admin/'
     | '/_main-layout/_authenticated/cart'
     | '/_main-layout/_authenticated/checkout'
     | '/_main-layout/_authenticated/myaccount'
     | '/_main-layout/product/$id'
+    | '/admin/orders/$id'
     | '/admin/products/$id'
     | '/admin/products/new'
+    | '/admin/orders/'
     | '/admin/products/'
-    | '/_main-layout/_authenticated/checkout/redirect'
     | '/_main-layout/_authenticated/myaccount/addresses'
     | '/_main-layout/_authenticated/myaccount/appointments'
     | '/_main-layout/_authenticated/myaccount/orders'
     | '/_main-layout/_authenticated/myaccount/profile'
     | '/_main-layout/_authenticated/myaccount/softix'
     | '/_main-layout/_authenticated/myaccount/'
+    | '/_main-layout/_authenticated/myaccount/orders/$id'
+    | '/_main-layout/_authenticated/myaccount/orders/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -454,6 +511,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MainLayoutIndexRouteImport
       parentRoute: typeof MainLayoutRoute
     }
+    '/admin/orders': {
+      id: '/admin/orders'
+      path: '/orders'
+      fullPath: '/admin/orders'
+      preLoaderRoute: typeof AdminOrdersRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/integracion': {
       id: '/admin/integracion'
       path: '/integracion'
@@ -473,6 +537,13 @@ declare module '@tanstack/react-router' {
       path: '/gallery'
       fullPath: '/admin/gallery'
       preLoaderRoute: typeof AdminGalleryRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/cities': {
+      id: '/admin/cities'
+      path: '/cities'
+      fullPath: '/admin/cities'
+      preLoaderRoute: typeof AdminCitiesRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/categories': {
@@ -531,6 +602,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminProductsIndexRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/orders/': {
+      id: '/admin/orders/'
+      path: '/'
+      fullPath: '/admin/orders/'
+      preLoaderRoute: typeof AdminOrdersIndexRouteImport
+      parentRoute: typeof AdminOrdersRoute
+    }
     '/admin/products/new': {
       id: '/admin/products/new'
       path: '/products/new'
@@ -544,6 +622,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/products/$id'
       preLoaderRoute: typeof AdminProductsIdRouteImport
       parentRoute: typeof AdminRoute
+    }
+    '/admin/orders/$id': {
+      id: '/admin/orders/$id'
+      path: '/$id'
+      fullPath: '/admin/orders/$id'
+      preLoaderRoute: typeof AdminOrdersIdRouteImport
+      parentRoute: typeof AdminOrdersRoute
     }
     '/_main-layout/product/$id': {
       id: '/_main-layout/product/$id'
@@ -615,35 +700,45 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MainLayoutAuthenticatedMyaccountAddressesRouteImport
       parentRoute: typeof MainLayoutAuthenticatedMyaccountRoute
     }
-    '/_main-layout/_authenticated/checkout/redirect': {
-      id: '/_main-layout/_authenticated/checkout/redirect'
-      path: '/redirect'
-      fullPath: '/checkout/redirect'
-      preLoaderRoute: typeof MainLayoutAuthenticatedCheckoutRedirectRouteImport
-      parentRoute: typeof MainLayoutAuthenticatedCheckoutRoute
+    '/_main-layout/_authenticated/myaccount/orders/': {
+      id: '/_main-layout/_authenticated/myaccount/orders/'
+      path: '/'
+      fullPath: '/myaccount/orders/'
+      preLoaderRoute: typeof MainLayoutAuthenticatedMyaccountOrdersIndexRouteImport
+      parentRoute: typeof MainLayoutAuthenticatedMyaccountOrdersRoute
+    }
+    '/_main-layout/_authenticated/myaccount/orders/$id': {
+      id: '/_main-layout/_authenticated/myaccount/orders/$id'
+      path: '/$id'
+      fullPath: '/myaccount/orders/$id'
+      preLoaderRoute: typeof MainLayoutAuthenticatedMyaccountOrdersIdRouteImport
+      parentRoute: typeof MainLayoutAuthenticatedMyaccountOrdersRoute
     }
   }
 }
 
-interface MainLayoutAuthenticatedCheckoutRouteChildren {
-  MainLayoutAuthenticatedCheckoutRedirectRoute: typeof MainLayoutAuthenticatedCheckoutRedirectRoute
+interface MainLayoutAuthenticatedMyaccountOrdersRouteChildren {
+  MainLayoutAuthenticatedMyaccountOrdersIdRoute: typeof MainLayoutAuthenticatedMyaccountOrdersIdRoute
+  MainLayoutAuthenticatedMyaccountOrdersIndexRoute: typeof MainLayoutAuthenticatedMyaccountOrdersIndexRoute
 }
 
-const MainLayoutAuthenticatedCheckoutRouteChildren: MainLayoutAuthenticatedCheckoutRouteChildren =
+const MainLayoutAuthenticatedMyaccountOrdersRouteChildren: MainLayoutAuthenticatedMyaccountOrdersRouteChildren =
   {
-    MainLayoutAuthenticatedCheckoutRedirectRoute:
-      MainLayoutAuthenticatedCheckoutRedirectRoute,
+    MainLayoutAuthenticatedMyaccountOrdersIdRoute:
+      MainLayoutAuthenticatedMyaccountOrdersIdRoute,
+    MainLayoutAuthenticatedMyaccountOrdersIndexRoute:
+      MainLayoutAuthenticatedMyaccountOrdersIndexRoute,
   }
 
-const MainLayoutAuthenticatedCheckoutRouteWithChildren =
-  MainLayoutAuthenticatedCheckoutRoute._addFileChildren(
-    MainLayoutAuthenticatedCheckoutRouteChildren,
+const MainLayoutAuthenticatedMyaccountOrdersRouteWithChildren =
+  MainLayoutAuthenticatedMyaccountOrdersRoute._addFileChildren(
+    MainLayoutAuthenticatedMyaccountOrdersRouteChildren,
   )
 
 interface MainLayoutAuthenticatedMyaccountRouteChildren {
   MainLayoutAuthenticatedMyaccountAddressesRoute: typeof MainLayoutAuthenticatedMyaccountAddressesRoute
   MainLayoutAuthenticatedMyaccountAppointmentsRoute: typeof MainLayoutAuthenticatedMyaccountAppointmentsRoute
-  MainLayoutAuthenticatedMyaccountOrdersRoute: typeof MainLayoutAuthenticatedMyaccountOrdersRoute
+  MainLayoutAuthenticatedMyaccountOrdersRoute: typeof MainLayoutAuthenticatedMyaccountOrdersRouteWithChildren
   MainLayoutAuthenticatedMyaccountProfileRoute: typeof MainLayoutAuthenticatedMyaccountProfileRoute
   MainLayoutAuthenticatedMyaccountSoftixRoute: typeof MainLayoutAuthenticatedMyaccountSoftixRoute
   MainLayoutAuthenticatedMyaccountIndexRoute: typeof MainLayoutAuthenticatedMyaccountIndexRoute
@@ -656,7 +751,7 @@ const MainLayoutAuthenticatedMyaccountRouteChildren: MainLayoutAuthenticatedMyac
     MainLayoutAuthenticatedMyaccountAppointmentsRoute:
       MainLayoutAuthenticatedMyaccountAppointmentsRoute,
     MainLayoutAuthenticatedMyaccountOrdersRoute:
-      MainLayoutAuthenticatedMyaccountOrdersRoute,
+      MainLayoutAuthenticatedMyaccountOrdersRouteWithChildren,
     MainLayoutAuthenticatedMyaccountProfileRoute:
       MainLayoutAuthenticatedMyaccountProfileRoute,
     MainLayoutAuthenticatedMyaccountSoftixRoute:
@@ -672,15 +767,14 @@ const MainLayoutAuthenticatedMyaccountRouteWithChildren =
 
 interface MainLayoutAuthenticatedRouteChildren {
   MainLayoutAuthenticatedCartRoute: typeof MainLayoutAuthenticatedCartRoute
-  MainLayoutAuthenticatedCheckoutRoute: typeof MainLayoutAuthenticatedCheckoutRouteWithChildren
+  MainLayoutAuthenticatedCheckoutRoute: typeof MainLayoutAuthenticatedCheckoutRoute
   MainLayoutAuthenticatedMyaccountRoute: typeof MainLayoutAuthenticatedMyaccountRouteWithChildren
 }
 
 const MainLayoutAuthenticatedRouteChildren: MainLayoutAuthenticatedRouteChildren =
   {
     MainLayoutAuthenticatedCartRoute: MainLayoutAuthenticatedCartRoute,
-    MainLayoutAuthenticatedCheckoutRoute:
-      MainLayoutAuthenticatedCheckoutRouteWithChildren,
+    MainLayoutAuthenticatedCheckoutRoute: MainLayoutAuthenticatedCheckoutRoute,
     MainLayoutAuthenticatedMyaccountRoute:
       MainLayoutAuthenticatedMyaccountRouteWithChildren,
   }
@@ -714,12 +808,28 @@ const MainLayoutRouteWithChildren = MainLayoutRoute._addFileChildren(
   MainLayoutRouteChildren,
 )
 
+interface AdminOrdersRouteChildren {
+  AdminOrdersIdRoute: typeof AdminOrdersIdRoute
+  AdminOrdersIndexRoute: typeof AdminOrdersIndexRoute
+}
+
+const AdminOrdersRouteChildren: AdminOrdersRouteChildren = {
+  AdminOrdersIdRoute: AdminOrdersIdRoute,
+  AdminOrdersIndexRoute: AdminOrdersIndexRoute,
+}
+
+const AdminOrdersRouteWithChildren = AdminOrdersRoute._addFileChildren(
+  AdminOrdersRouteChildren,
+)
+
 interface AdminRouteChildren {
   AdminBrandsRoute: typeof AdminBrandsRoute
   AdminCategoriesRoute: typeof AdminCategoriesRoute
+  AdminCitiesRoute: typeof AdminCitiesRoute
   AdminGalleryRoute: typeof AdminGalleryRoute
   AdminHeroRoute: typeof AdminHeroRoute
   AdminIntegracionRoute: typeof AdminIntegracionRoute
+  AdminOrdersRoute: typeof AdminOrdersRouteWithChildren
   AdminIndexRoute: typeof AdminIndexRoute
   AdminProductsIdRoute: typeof AdminProductsIdRoute
   AdminProductsNewRoute: typeof AdminProductsNewRoute
@@ -729,9 +839,11 @@ interface AdminRouteChildren {
 const AdminRouteChildren: AdminRouteChildren = {
   AdminBrandsRoute: AdminBrandsRoute,
   AdminCategoriesRoute: AdminCategoriesRoute,
+  AdminCitiesRoute: AdminCitiesRoute,
   AdminGalleryRoute: AdminGalleryRoute,
   AdminHeroRoute: AdminHeroRoute,
   AdminIntegracionRoute: AdminIntegracionRoute,
+  AdminOrdersRoute: AdminOrdersRouteWithChildren,
   AdminIndexRoute: AdminIndexRoute,
   AdminProductsIdRoute: AdminProductsIdRoute,
   AdminProductsNewRoute: AdminProductsNewRoute,

@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
+import { useQuery } from "@tanstack/react-query"
 import { z } from "zod"
 import { Button } from "#/components/ui/button"
+import { DialogSelect } from "#/components/dialog-select"
 import { Checkbox } from "#/components/ui/checkbox"
 import {
   Dialog,
@@ -19,6 +21,7 @@ import {
 } from "#/components/ui/field"
 import { Input } from "#/components/ui/input"
 import { useAddAddress, useUpdateAddress } from "#/query-options/addresses"
+import { createCitiesQueryOptions } from "#/query-options/cities"
 import { toast } from "#/hooks/use-toast"
 import type { Address } from "#/services/addresses"
 
@@ -26,6 +29,7 @@ const addressSchema = z.object({
   label: z.string().min(1, "El nombre es obligatorio"),
   street: z.string().min(1, "La dirección es obligatoria"),
   details: z.string(),
+  cityId: z.string().min(1, "Selecciona una ciudad"),
   isDefault: z.boolean(),
 })
 
@@ -35,6 +39,7 @@ const emptyValues: AddressFormValues = {
   label: "",
   street: "",
   details: "",
+  cityId: "",
   isDefault: false,
 }
 
@@ -43,6 +48,7 @@ function toValues(address: Address): AddressFormValues {
     label: address.label,
     street: address.street,
     details: address.details,
+    cityId: address.cityId,
     isDefault: address.isDefault,
   }
 }
@@ -51,16 +57,23 @@ export function AddressFormDialog({
   open,
   onOpenChange,
   address,
+  onSaved,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   address?: Address
+  onSaved?: (address: Address) => void
 }) {
   const isEdit = !!address
   const [values, setValues] = useState<AddressFormValues>(emptyValues)
   const [errors, setErrors] = useState<
     Partial<Record<keyof AddressFormValues, string>>
   >({})
+  const citySelectOpenRef = useRef(false)
+  const handleCitySelectOpenChange = useCallback((open: boolean) => {
+    citySelectOpenRef.current = open
+  }, [])
+  const { data: cities = [] } = useQuery(createCitiesQueryOptions())
 
   const addMutation = useAddAddress()
   const updateMutation = useUpdateAddress()
@@ -69,10 +82,22 @@ export function AddressFormDialog({
   useEffect(() => {
     if (open) {
       const base = address ? toValues(address) : emptyValues
+      if (address && !address.cityActive) {
+        base.cityId = ""
+      }
       setValues(base)
       setErrors({})
     }
   }, [open, address])
+
+  useEffect(() => {
+    if (!open || address) return
+    const defaultCity = cities.find((city) => city.isDefault)
+    if (!defaultCity) return
+    setValues((current) =>
+      current.cityId ? current : { ...current, cityId: defaultCity.id },
+    )
+  }, [open, address, cities])
 
   const update = <TKey extends keyof AddressFormValues>(
     key: TKey,
@@ -100,8 +125,9 @@ export function AddressFormDialog({
       updateMutation.mutate(
         { id: address.id, input: result.data },
         {
-          onSuccess: () => {
+          onSuccess: (saved) => {
             toast({ variant: "success", title: "Dirección actualizada" })
+            onSaved?.(saved)
             onOpenChange(false)
           },
           onError: () => {
@@ -116,8 +142,9 @@ export function AddressFormDialog({
       addMutation.mutate(
         { ...result.data },
         {
-          onSuccess: () => {
+          onSuccess: (saved) => {
             toast({ variant: "success", title: "Dirección agregada" })
+            onSaved?.(saved)
             onOpenChange(false)
           },
           onError: () => {
@@ -133,7 +160,17 @@ export function AddressFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto">
+      <DialogContent
+        className="max-h-[90vh] space-y-6 overflow-y-auto"
+        onInteractOutside={(event) => {
+          // Si el dropdown de ciudad está abierto, el primer clic fuera solo
+          // lo cierra a él; el formulario permanece abierto.
+          if (citySelectOpenRef.current) event.preventDefault()
+        }}
+        onEscapeKeyDown={(event) => {
+          if (citySelectOpenRef.current) event.preventDefault()
+        }}
+      >
         <DialogHeader>
           <DialogTitle>
             {isEdit ? "Editar dirección" : "Nueva dirección"}
@@ -165,6 +202,29 @@ export function AddressFormDialog({
                 onChange={(e) => update("street", e.target.value)}
               />
               {errors.street && <FieldError>{errors.street}</FieldError>}
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="address-city">Ciudad</FieldLabel>
+              <DialogSelect
+                id="address-city"
+                aria-label="Ciudad"
+                value={values.cityId}
+                options={cities.map((city) => ({
+                  value: city.id,
+                  label: city.name,
+                }))}
+                onOpenChange={handleCitySelectOpenChange}
+                onChange={(value) => update("cityId", value)}
+                placeholder="Selecciona una ciudad"
+                emptyMessage="No hay ciudades disponibles."
+              />
+              {errors.cityId && <FieldError>{errors.cityId}</FieldError>}
+              {address && !address.cityActive && (
+                <p className="text-xs text-amber-700 dark:text-amber-400">
+                  La ciudad actual ya no está disponible. Elige una ciudad
+                  activa para guardar.
+                </p>
+              )}
             </Field>
             <Field>
               <FieldLabel htmlFor="address-details">
