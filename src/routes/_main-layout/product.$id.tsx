@@ -200,11 +200,13 @@ function ProductDetailPage() {
           <span className="text-sm text-muted-foreground">
             {inventory.isError
               ? "No se pudo comprobar la disponibilidad"
-              : liveAvailable
-                ? "Disponible"
-                : product.status === "INACTIVE"
-                  ? "No disponible"
-                  : "Agotado"}
+              : inventory.isLoading
+                ? "Comprobando disponibilidad..."
+                : liveAvailable
+                  ? "Disponible"
+                  : product.status === "INACTIVE"
+                    ? "No disponible"
+                    : "Agotado"}
           </span>
 
           {showDescription && (
@@ -280,6 +282,11 @@ function ProductDetailPage() {
           >
             {inventory.isError ? (
               "No se pudo comprobar el stock"
+            ) : inventory.isLoading ? (
+              <>
+                <Loader2 className="size-4 animate-spin" />
+                Comprobando...
+              </>
             ) : !liveAvailable ? (
               product.status === "INACTIVE" ? (
                 "No disponible"

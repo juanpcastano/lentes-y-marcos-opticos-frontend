@@ -58,25 +58,6 @@ export interface OrderDetail {
   items: OrderItem[]
 }
 
-export interface CheckoutItemInput {
-  productId: string
-  quantity: number
-}
-
-export interface CheckoutInput {
-  items: CheckoutItemInput[]
-  deliveryMethod: DeliveryMethod
-  addressId?: string
-}
-
-export interface CheckoutResult {
-  orderId: string
-  orderNumber: string
-  status: OrderStatus
-  total: number
-  currency: string
-}
-
 interface PageResponse<T> {
   content: T[]
   page: number
@@ -88,7 +69,8 @@ interface PageResponse<T> {
 const copFormatter = new Intl.NumberFormat("es-CO", {
   style: "currency",
   currency: "COP",
-  maximumFractionDigits: 0,
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
 })
 
 export function formatCop(value: number): string {
@@ -104,10 +86,4 @@ export async function fetchOrders(): Promise<OrderSummary[]> {
 
 export function fetchOrder(id: string): Promise<OrderDetail> {
   return api.get<OrderDetail>(`/orders/${id}`)
-}
-
-export function createMockPaidOrder(
-  input: CheckoutInput,
-): Promise<CheckoutResult> {
-  return api.post<CheckoutResult>("/checkout/mock-pay", input)
 }

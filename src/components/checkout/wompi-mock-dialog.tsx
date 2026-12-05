@@ -37,37 +37,39 @@ export function WompiMockDialog({
           <DialogTitle>Confirmar pago</DialogTitle>
           <DialogDescription>
             Esta ventana reemplaza temporalmente la pasarela de Wompi. Al
-            confirmar se crea el pedido como pagado.
+            confirmar, tu pedido quedará pagado.
           </DialogDescription>
         </DialogHeader>
-        <div className="rounded-xl border bg-muted/30 p-5 text-center">
-          <p className="text-sm text-muted-foreground">Total a pagar</p>
-          <p className="mt-1 text-3xl font-semibold tabular-nums">
-            {formatCop(total)}
-          </p>
-        </div>
-        <div className="flex justify-end gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-            disabled={pending}
-          >
-            Cancelar
-          </Button>
-          <Button type="button" onClick={onConfirm} disabled={pending}>
-            {pending ? (
-              <>
-                <Loader2 className="size-4 animate-spin" />
-                Procesando...
-              </>
-            ) : (
-              <>
-                <LockKeyhole className="size-4" />
-                Pagar
-              </>
-            )}
-          </Button>
+        <div className="mt-4 flex flex-col gap-4">
+          <div className="rounded-xl border bg-muted/30 p-5 text-center">
+            <p className="text-sm text-muted-foreground">Total a pagar</p>
+            <p className="mt-1 text-3xl font-semibold tabular-nums">
+              {formatCop(total)}
+            </p>
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={pending}
+            >
+              Cancelar
+            </Button>
+            <Button type="button" onClick={onConfirm} disabled={pending}>
+              {pending ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" />
+                  Procesando...
+                </>
+              ) : (
+                <>
+                  <LockKeyhole className="size-4" />
+                  Pagar
+                </>
+              )}
+            </Button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>

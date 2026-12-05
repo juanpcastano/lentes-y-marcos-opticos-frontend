@@ -1,15 +1,27 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useRef, useState } from "react"
-import { MapPin, Plus, Store } from "lucide-react"
+import { Loader2, MapPin, Plus, Store } from "lucide-react"
 import createCartQueryOptions, { CART_QUERY_KEY } from "#/query-options/cart"
 import createAddressesQueryOptions from "#/query-options/addresses"
-import { useCreateMockPaidOrder } from "#/query-options/orders"
+import {
+  useCancelCheckoutSession,
+  useCompleteMockCheckout,
+  useCreateCheckoutSession,
+  useValidateCheckoutSession,
+} from "#/query-options/checkout"
 import { cartLineKey, clearCart } from "#/services/cart"
 import { formatCop } from "#/services/orders"
-import type { CheckoutResult, DeliveryMethod } from "#/services/orders"
+import type { DeliveryMethod } from "#/services/orders"
+import type {
+  CheckoutInput,
+  CheckoutResult,
+  CheckoutSession,
+} from "#/services/checkout"
+import { ApiError } from "#/lib/api"
 import { AddressFormDialog } from "#/components/address-form"
 import { WompiMockDialog } from "#/components/checkout/wompi-mock-dialog"
+import { CheckoutChangesDialog } from "#/components/checkout/checkout-changes-dialog"
 import { WelcomeOverlay } from "#/components/welcome-overlay"
 import { Button } from "#/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card"
@@ -22,7 +34,7 @@ export const Route = createFileRoute("/_main-layout/_authenticated/checkout")({
   component: RouteComponent,
 })
 
-function RouteComponent() {
+export function RouteComponent() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { data: cart, isLoading: cartLoading } = useQuery(
@@ -31,17 +43,36 @@ function RouteComponent() {
   const { data: addresses = [], isLoading: addressesLoading } = useQuery(
     createAddressesQueryOptions(),
   )
-  const createOrder = useCreateMockPaidOrder()
+  const createSession = useCreateCheckoutSession()
+  const validateSession = useValidateCheckoutSession()
+  const completeMock = useCompleteMockCheckout()
+  const { mutate: cancelSession } = useCancelCheckoutSession()
 
   const [deliveryMethod, setDeliveryMethod] =
     useState<DeliveryMethod>("DELIVERY")
   const [selectedAddressId, setSelectedAddressId] = useState("")
   const [addressFormOpen, setAddressFormOpen] = useState(false)
+  const [session, setSession] = useState<CheckoutSession | null>(null)
+  const [reviewOpen, setReviewOpen] = useState(false)
   const [paymentOpen, setPaymentOpen] = useState(false)
   const [completedOrder, setCompletedOrder] = useState<CheckoutResult | null>(
     null,
   )
   const orderSuccessRef = useRef(false)
+  const sessionRef = useRef<CheckoutSession | null>(null)
+
+  useEffect(() => {
+    sessionRef.current = session
+  }, [session])
+
+  useEffect(() => {
+    return () => {
+      const current = sessionRef.current
+      if (current && !orderSuccessRef.current) {
+        cancelSession(current.reference)
+      }
+    }
+  }, [cancelSession])
 
   useEffect(() => {
     if (
@@ -83,16 +114,112 @@ function RouteComponent() {
     }
   }, [addresses, deliveryMethod, selectedAddressId])
 
+  // Cambiar entrega o dirección invalida la sesión ya cotizada.
+  useEffect(() => {
+    const current = sessionRef.current
+    if (current) {
+      cancelSession(current.reference)
+      sessionRef.current = null
+    }
+    setSession(null)
+    setReviewOpen(false)
+  }, [deliveryMethod, selectedAddressId, cancelSession])
+
   const selectedAddress = addresses.find(
     (address) => address.id === selectedAddressId && address.cityActive,
   )
   const hasUnusableAddresses = addresses.some((address) => !address.cityActive)
   const needsAddress = deliveryMethod === "DELIVERY"
+  const busy = createSession.isPending || validateSession.isPending
   const canPay =
     !!cart &&
     cart.items.length > 0 &&
     (!needsAddress || !!selectedAddress) &&
-    !createOrder.isPending
+    !busy &&
+    !completeMock.isPending
+
+  function checkoutInput(): CheckoutInput | null {
+    if (!cart || cart.items.length === 0) return null
+    if (needsAddress && !selectedAddress) return null
+    return {
+      items: cart.items.map((item) => ({
+        productId: item.productId,
+        quantity: item.quantity,
+      })),
+      deliveryMethod,
+      addressId: needsAddress ? selectedAddressId : undefined,
+    }
+  }
+
+  function openPayment(nextSession: CheckoutSession) {
+    if (nextSession.paymentMode === "WOMPI") {
+      toast({
+        title: "Pago con Wompi",
+        description: "La pasarela real se habilita en la siguiente fase.",
+      })
+      return
+    }
+    setPaymentOpen(true)
+  }
+
+  function cancelCurrentSession() {
+    const current = sessionRef.current
+    if (current) {
+      cancelSession(current.reference)
+      sessionRef.current = null
+    }
+    setSession(null)
+    setReviewOpen(false)
+    setPaymentOpen(false)
+  }
+
+  /** Verifica stock/precio justo antes de abrir el pago. */
+  function startPayment(nextSession: CheckoutSession) {
+    validateSession.mutate(nextSession.reference, {
+      onSuccess: (validated) => {
+        setSession(validated)
+        setReviewOpen(false)
+        openPayment(validated)
+      },
+      onError: (error) => {
+        if (error instanceof ApiError && error.status === 409) {
+          cancelSession(nextSession.reference)
+          const input = checkoutInput()
+          if (!input) {
+            toast({
+              variant: "destructive",
+              title: "Revisa tu carrito",
+              description: "El pedido cambió y el carrito ya no es válido.",
+            })
+            return
+          }
+          createSession.mutate(input, {
+            onSuccess: (updated) => {
+              setSession(updated)
+              if (updated.warnings.length > 0) {
+                setReviewOpen(true)
+              } else {
+                openPayment(updated)
+              }
+            },
+            onError: (createError) => {
+              toast({
+                variant: "destructive",
+                title: "No pudimos actualizar el pedido",
+                description: createError.message,
+              })
+            },
+          })
+          return
+        }
+        toast({
+          variant: "destructive",
+          title: "No pudimos iniciar el pago",
+          description: error.message,
+        })
+      },
+    })
+  }
 
   function handlePay() {
     if (!cart || cart.items.length === 0) return
@@ -106,38 +233,56 @@ function RouteComponent() {
       })
       return
     }
-    setPaymentOpen(true)
+    const input = checkoutInput()
+    if (!input) return
+    createSession.mutate(input, {
+      onSuccess: (nextSession) => {
+        setSession(nextSession)
+        if (nextSession.warnings.length > 0) {
+          setReviewOpen(true)
+        } else {
+          startPayment(nextSession)
+        }
+      },
+      onError: (error) => {
+        toast({
+          variant: "destructive",
+          title: "No pudimos validar el pedido",
+          description: error.message,
+        })
+      },
+    })
+  }
+
+  function handleContinue() {
+    if (!session) return
+    startPayment(session)
+  }
+
+  function handleBackToCart() {
+    cancelCurrentSession()
+    navigate({ to: "/cart" })
   }
 
   function handleConfirmPayment() {
-    if (!cart) return
-    createOrder.mutate(
-      {
-        items: cart.items.map((item) => ({
-          productId: item.productId,
-          quantity: item.quantity,
-        })),
-        deliveryMethod,
-        addressId: needsAddress ? selectedAddressId : undefined,
+    if (!session) return
+    completeMock.mutate(session.reference, {
+      onSuccess: async (result) => {
+        orderSuccessRef.current = true
+        setPaymentOpen(false)
+        setCompletedOrder(result)
+        await clearCart()
+        await queryClient.invalidateQueries({ queryKey: CART_QUERY_KEY })
       },
-      {
-        onSuccess: async (result) => {
-          orderSuccessRef.current = true
-          setPaymentOpen(false)
-          setCompletedOrder(result)
-          await clearCart()
-          await queryClient.invalidateQueries({ queryKey: CART_QUERY_KEY })
-        },
-        onError: (error) => {
-          setPaymentOpen(false)
-          toast({
-            variant: "destructive",
-            title: "No se pudo procesar el pedido",
-            description: error.message,
-          })
-        },
+      onError: (error) => {
+        setPaymentOpen(false)
+        toast({
+          variant: "destructive",
+          title: "No se pudo procesar el pedido",
+          description: error.message,
+        })
       },
-    )
+    })
   }
 
   if (completedOrder) {
@@ -160,6 +305,23 @@ function RouteComponent() {
   }
 
   if (!cart) return null
+
+  const summaryLines = session
+    ? session.items.map((item) => ({
+        key: item.productId ?? item.sku,
+        name: item.name,
+        quantity: item.quantity,
+        lineTotal: item.lineTotal,
+      }))
+    : cart.items.map((item) => ({
+        key: cartLineKey(item.productId),
+        name: item.name,
+        quantity: item.quantity,
+        lineTotal: item.lineTotal,
+      }))
+  const summarySubtotal = session?.subtotal ?? cart.subtotal
+  const summaryShipping = session?.shippingCost ?? 0
+  const summaryTotal = session?.total ?? cart.subtotal
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
@@ -305,9 +467,9 @@ function RouteComponent() {
             <CardTitle className="text-lg">Resumen del pedido</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
-            {cart.items.map((item) => (
+            {summaryLines.map((item) => (
               <div
-                key={cartLineKey(item.productId)}
+                key={item.key}
                 className="flex items-start justify-between gap-4 text-sm"
               >
                 <span className="text-muted-foreground">
@@ -324,17 +486,17 @@ function RouteComponent() {
             <Separator />
             <div className="flex justify-between text-sm">
               <span className="text-muted-foreground">Subtotal</span>
-              <span className="tabular-nums">{formatCop(cart.subtotal)}</span>
+              <span className="tabular-nums">{formatCop(summarySubtotal)}</span>
             </div>
             <div className="flex justify-between text-sm">
               <span className="text-muted-foreground">Envío</span>
-              <span className="tabular-nums">{formatCop(0)}</span>
+              <span className="tabular-nums">{formatCop(summaryShipping)}</span>
             </div>
             <Separator />
             <div className="flex justify-between">
               <span className="font-medium">Total</span>
               <span className="text-lg font-semibold tabular-nums">
-                {formatCop(cart.subtotal)}
+                {formatCop(summaryTotal)}
               </span>
             </div>
           </CardContent>
@@ -346,7 +508,14 @@ function RouteComponent() {
           disabled={!canPay}
           onClick={handlePay}
         >
-          Pagar con Wompi
+          {busy ? (
+            <>
+              <Loader2 className="size-4 animate-spin" />
+              Validando...
+            </>
+          ) : (
+            "Pagar con Wompi"
+          )}
         </Button>
       </div>
 
@@ -355,11 +524,25 @@ function RouteComponent() {
         onOpenChange={setAddressFormOpen}
         onSaved={(saved) => setSelectedAddressId(saved.id)}
       />
+      <CheckoutChangesDialog
+        open={reviewOpen}
+        onOpenChange={(open) => {
+          if (!open) cancelCurrentSession()
+        }}
+        session={session}
+        pending={validateSession.isPending || createSession.isPending}
+        onContinue={handleContinue}
+        onBackToCart={handleBackToCart}
+      />
       <WompiMockDialog
-        open={paymentOpen}
-        onOpenChange={setPaymentOpen}
-        total={cart.subtotal}
-        pending={createOrder.isPending}
+        open={paymentOpen && !!session}
+        onOpenChange={(open) => {
+          if (!open && !completeMock.isPending && !orderSuccessRef.current) {
+            cancelCurrentSession()
+          }
+        }}
+        total={session?.total ?? cart.subtotal}
+        pending={completeMock.isPending}
         onConfirm={handleConfirmPayment}
       />
     </div>
