@@ -2,10 +2,14 @@ import { createFileRoute, Link } from "@tanstack/react-router"
 import { useQuery } from "@tanstack/react-query"
 import { format } from "date-fns"
 import { es } from "date-fns/locale"
-import { PackageOpen, MapPin, Store } from "lucide-react"
-import createOrdersQueryOptions from "#/query-options/orders"
-import { formatCop } from "#/services/orders"
-import type { OrderSummary } from "#/services/orders"
+import { useState } from "react"
+import { PackageOpen, MapPin, RefreshCw, Store } from "lucide-react"
+import {
+  createPendingPaymentsQueryOptions,
+  default as createOrdersQueryOptions,
+} from "#/query-options/orders"
+import { formatCop, reconcilePendingPayments } from "#/services/orders"
+import type { OrderSummary, PendingPayment } from "#/services/orders"
 import { OrderStatusBadge } from "#/components/orders/order-status-badge"
 import {
   DELIVERY_METHOD_LABELS,
@@ -22,11 +26,38 @@ export const Route = createFileRoute(
 })
 
 function RouteComponent() {
+  const [refreshCooldown, setRefreshCooldown] = useState(false)
+  const [refreshAnimating, setRefreshAnimating] = useState(false)
   const {
     data: orders = [],
     isLoading,
+    isFetching: isFetchingOrders,
+    refetch: refetchOrders,
     error,
   } = useQuery(createOrdersQueryOptions())
+  const {
+    data: pendingPayments = [],
+    isLoading: pendingPaymentsLoading,
+    isFetching: isFetchingPendingPayments,
+    refetch: refetchPendingPayments,
+  } = useQuery(createPendingPaymentsQueryOptions())
+
+  const refreshing = isFetchingOrders || isFetchingPendingPayments
+  const refreshDisabled = refreshing || refreshCooldown
+  const showRefreshAnimation = refreshing || refreshAnimating
+
+  async function refreshOrders() {
+    if (refreshDisabled) return
+    setRefreshAnimating(true)
+    window.setTimeout(() => setRefreshAnimating(false), 800)
+    try {
+      await reconcilePendingPayments()
+    } finally {
+      await Promise.all([refetchOrders(), refetchPendingPayments()])
+    }
+    setRefreshCooldown(true)
+    window.setTimeout(() => setRefreshCooldown(false), 10000)
+  }
 
   const activeOrders = orders.filter((order) =>
     isActiveOrderStatus(order.status),
@@ -48,20 +79,51 @@ function RouteComponent() {
       )}
 
       <Tabs defaultValue="active">
-        <TabsList>
-          <TabsTrigger value="active">Pedidos activos</TabsTrigger>
-          <TabsTrigger value="finished">Historial</TabsTrigger>
-        </TabsList>
+        <div className="flex w-full items-center justify-between">
+          <TabsList>
+            <TabsTrigger value="active">Pedidos activos</TabsTrigger>
+            <TabsTrigger value="finished">Historial</TabsTrigger>
+          </TabsList>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-9 rounded-full bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground"
+            title="Actualizar pedidos"
+            aria-label="Actualizar pedidos"
+            aria-busy={showRefreshAnimation}
+            disabled={refreshDisabled}
+            onClick={refreshOrders}
+          >
+            <RefreshCw
+              className={
+                showRefreshAnimation ? "size-4 animate-spin" : "size-4"
+              }
+            />
+          </Button>
+        </div>
 
         <TabsContent value="active" className="mt-4 flex flex-col gap-4">
-          {isLoading ? (
+          {pendingPaymentsLoading || isLoading ? (
             <LoadingState />
-          ) : activeOrders.length === 0 ? (
+          ) : pendingPayments.length === 0 && activeOrders.length === 0 ? (
             <EmptyState message="No tienes pedidos activos." />
           ) : (
-            activeOrders.map((order) => (
-              <OrderCard key={order.id} order={order} />
-            ))
+            <>
+              {pendingPayments.length > 0 && (
+                <div className="grid gap-3">
+                  {pendingPayments.map((payment) => (
+                    <PendingPaymentCard
+                      key={payment.reference}
+                      payment={payment}
+                    />
+                  ))}
+                </div>
+              )}
+              {activeOrders.map((order) => (
+                <OrderCard key={order.id} order={order} />
+              ))}
+            </>
           )}
         </TabsContent>
 
@@ -78,6 +140,40 @@ function RouteComponent() {
         </TabsContent>
       </Tabs>
     </div>
+  )
+}
+
+function PendingPaymentCard({ payment }: { payment: PendingPayment }) {
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-start justify-between gap-4">
+          <div className="grid gap-1">
+            <span className="font-medium">Confirmando pago</span>
+            <span className="text-sm text-muted-foreground">
+              Referencia {payment.reference}
+            </span>
+          </div>
+          <span className="rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-700 dark:text-amber-400">
+            Pendiente
+          </span>
+        </div>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        <div className="text-sm text-muted-foreground">
+          {payment.productNames.slice(0, 2).join(", ")}
+          {payment.productNames.length > 2
+            ? ` y ${payment.productNames.length - 2} más`
+            : ""}
+        </div>
+        <div className="flex items-center justify-between text-sm">
+          <span className="text-muted-foreground">Total</span>
+          <span className="font-medium tabular-nums">
+            {formatCop(payment.total)}
+          </span>
+        </div>
+      </CardContent>
+    </Card>
   )
 }
 

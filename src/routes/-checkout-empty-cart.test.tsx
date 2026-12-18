@@ -10,9 +10,10 @@ import {
   RouterProvider,
 } from "@tanstack/react-router"
 import { RouteComponent } from "#/routes/_main-layout/_authenticated/checkout"
+import type * as CartModule from "#/services/cart"
 
 vi.mock("#/services/cart", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("#/services/cart")>()
+  const actual = await importOriginal<typeof CartModule>()
   return {
     ...actual,
     fetchCart: vi.fn().mockResolvedValue({

@@ -62,6 +62,8 @@ const session: CheckoutSession = {
     },
   ],
   paymentMode: "MOCK",
+  paymentStatus: null,
+  paymentReference: null,
   orderId: null,
   orderNumber: null,
 }

@@ -58,6 +58,15 @@ export interface OrderDetail {
   items: OrderItem[]
 }
 
+export interface PendingPayment {
+  reference: string
+  status: "PENDING"
+  total: number
+  currency: string
+  createdAt: string
+  productNames: string[]
+}
+
 interface PageResponse<T> {
   content: T[]
   page: number
@@ -86,4 +95,12 @@ export async function fetchOrders(): Promise<OrderSummary[]> {
 
 export function fetchOrder(id: string): Promise<OrderDetail> {
   return api.get<OrderDetail>(`/orders/${id}`)
+}
+
+export function fetchPendingPayments(): Promise<PendingPayment[]> {
+  return api.get<PendingPayment[]>("/orders/pending-payments")
+}
+
+export function reconcilePendingPayments(): Promise<void> {
+  return api.post<void>("/orders/pending-payments/reconcile")
 }

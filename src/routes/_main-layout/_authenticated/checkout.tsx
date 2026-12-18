@@ -8,20 +8,35 @@ import {
   useCancelCheckoutSession,
   useCompleteMockCheckout,
   useCreateCheckoutSession,
+  useStartWompiPayment,
   useValidateCheckoutSession,
 } from "#/query-options/checkout"
 import { cartLineKey, clearCart } from "#/services/cart"
 import { formatCop } from "#/services/orders"
+import { productTitle } from "#/components/catalog/types"
 import type { DeliveryMethod } from "#/services/orders"
 import type {
   CheckoutInput,
   CheckoutResult,
   CheckoutSession,
 } from "#/services/checkout"
+import {
+  cancelWompiPayment,
+  fetchCheckoutSession,
+  registerWompiTransaction,
+  cancelCheckoutSessionOnExit,
+} from "#/services/checkout"
+import {
+  ORDERS_QUERY_KEY,
+  PENDING_PAYMENTS_QUERY_KEY,
+} from "#/query-options/orders"
+import { openWompiWidget } from "#/services/wompi"
 import { ApiError } from "#/lib/api"
 import { AddressFormDialog } from "#/components/address-form"
 import { WompiMockDialog } from "#/components/checkout/wompi-mock-dialog"
 import { CheckoutChangesDialog } from "#/components/checkout/checkout-changes-dialog"
+import { PaymentStatusPanel } from "#/components/checkout/payment-status-panel"
+import type { PaymentStatusView } from "#/components/checkout/payment-status-panel"
 import { WelcomeOverlay } from "#/components/welcome-overlay"
 import { Button } from "#/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card"
@@ -34,6 +49,32 @@ export const Route = createFileRoute("/_main-layout/_authenticated/checkout")({
   component: RouteComponent,
 })
 
+async function waitForCompletedOrder(
+  reference: string,
+  attempts = 12,
+): Promise<CheckoutResult | null> {
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    const current = await fetchCheckoutSession(reference)
+    if (
+      current.status === "COMPLETED" &&
+      current.orderId &&
+      current.orderNumber
+    ) {
+      return {
+        orderId: current.orderId,
+        orderNumber: current.orderNumber,
+        status: "PAID",
+        total: current.total,
+        currency: current.currency,
+      }
+    }
+    if (attempt < attempts - 1) {
+      await new Promise((resolve) => window.setTimeout(resolve, 500))
+    }
+  }
+  return null
+}
+
 export function RouteComponent() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -45,6 +86,7 @@ export function RouteComponent() {
   )
   const createSession = useCreateCheckoutSession()
   const validateSession = useValidateCheckoutSession()
+  const startWompiPayment = useStartWompiPayment()
   const completeMock = useCompleteMockCheckout()
   const { mutate: cancelSession } = useCancelCheckoutSession()
 
@@ -58,8 +100,10 @@ export function RouteComponent() {
   const [completedOrder, setCompletedOrder] = useState<CheckoutResult | null>(
     null,
   )
+  const [paymentStatus, setPaymentStatus] = useState<PaymentStatusView>(null)
   const orderSuccessRef = useRef(false)
   const sessionRef = useRef<CheckoutSession | null>(null)
+  const paymentReferenceRef = useRef<string | null>(null)
 
   useEffect(() => {
     sessionRef.current = session
@@ -69,10 +113,28 @@ export function RouteComponent() {
     return () => {
       const current = sessionRef.current
       if (current && !orderSuccessRef.current) {
-        cancelSession(current.reference)
+        cancelCheckoutSessionOnExit(
+          current.reference,
+          paymentReferenceRef.current ?? undefined,
+        )
       }
     }
-  }, [cancelSession])
+  }, [])
+
+  useEffect(() => {
+    const handlePageHide = () => {
+      const current = sessionRef.current
+      if (current && !orderSuccessRef.current) {
+        cancelCheckoutSessionOnExit(
+          current.reference,
+          paymentReferenceRef.current ?? undefined,
+        )
+      }
+    }
+
+    window.addEventListener("pagehide", handlePageHide)
+    return () => window.removeEventListener("pagehide", handlePageHide)
+  }, [])
 
   useEffect(() => {
     if (
@@ -130,7 +192,10 @@ export function RouteComponent() {
   )
   const hasUnusableAddresses = addresses.some((address) => !address.cityActive)
   const needsAddress = deliveryMethod === "DELIVERY"
-  const busy = createSession.isPending || validateSession.isPending
+  const busy =
+    createSession.isPending ||
+    validateSession.isPending ||
+    startWompiPayment.isPending
   const canPay =
     !!cart &&
     cart.items.length > 0 &&
@@ -153,9 +218,101 @@ export function RouteComponent() {
 
   function openPayment(nextSession: CheckoutSession) {
     if (nextSession.paymentMode === "WOMPI") {
-      toast({
-        title: "Pago con Wompi",
-        description: "La pasarela real se habilita en la siguiente fase.",
+      startWompiPayment.mutate(nextSession.reference, {
+        onSuccess: (payment) => {
+          paymentReferenceRef.current = payment.reference
+          openWompiWidget(
+            payment,
+            async ({ transaction }) => {
+              paymentReferenceRef.current = null
+              const status = transaction?.status
+              if (transaction?.id) {
+                await registerWompiTransaction(
+                  payment.sessionReference,
+                  payment.reference,
+                  transaction.id,
+                )
+              }
+              if (status === "APPROVED") {
+                setPaymentStatus("CONFIRMING")
+                orderSuccessRef.current = true
+                await clearCart()
+                await queryClient.invalidateQueries({
+                  queryKey: CART_QUERY_KEY,
+                })
+                try {
+                  const result = await waitForCompletedOrder(
+                    payment.sessionReference,
+                  )
+                  if (result) {
+                    await Promise.all([
+                      queryClient.invalidateQueries({
+                        queryKey: ORDERS_QUERY_KEY,
+                      }),
+                      queryClient.invalidateQueries({
+                        queryKey: PENDING_PAYMENTS_QUERY_KEY,
+                      }),
+                    ])
+                    setPaymentStatus(null)
+                    setCompletedOrder(result)
+                    return
+                  }
+                } catch {
+                  // El webhook puede tardar o la sesión puede no estar
+                  // disponible temporalmente; mostramos un aviso al usuario.
+                }
+                setPaymentStatus("PENDING")
+                try {
+                  const result = await waitForCompletedOrder(
+                    payment.sessionReference,
+                    120,
+                  )
+                  if (result) {
+                    await Promise.all([
+                      queryClient.invalidateQueries({
+                        queryKey: ORDERS_QUERY_KEY,
+                      }),
+                      queryClient.invalidateQueries({
+                        queryKey: PENDING_PAYMENTS_QUERY_KEY,
+                      }),
+                    ])
+                    setPaymentStatus(null)
+                    setCompletedOrder(result)
+                  }
+                } catch {
+                  // El usuario puede consultar el estado desde Pedidos activos.
+                }
+              } else if (status === "PENDING") {
+                setPaymentStatus("PENDING")
+              } else {
+                setPaymentStatus("DECLINED")
+              }
+            },
+            () => {
+              const current = sessionRef.current
+              if (current) {
+                void cancelWompiPayment(
+                  current.reference,
+                  payment.reference,
+                ).catch(() => undefined)
+              }
+              paymentReferenceRef.current = null
+            },
+          ).catch((error: Error) => {
+            toast({
+              variant: "destructive",
+              title: "No pudimos abrir Wompi",
+              description: error.message,
+            })
+          })
+        },
+        onError: (error) => {
+          toast({
+            variant: "destructive",
+            title: "No pudimos abrir Wompi",
+            description: error.message,
+          })
+        },
       })
       return
     }
@@ -290,8 +447,43 @@ export function RouteComponent() {
       <WelcomeOverlay
         open
         title="¡Pedido confirmado!"
-        subtitle={`Pedido ${completedOrder.orderNumber} pagado. Te llevamos al detalle…`}
+        subtitle={`Pedido ${completedOrder.orderNumber} pagado.`}
       />
+    )
+  }
+
+  if (paymentStatus) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-12">
+        <div className="mb-8 text-center">
+          <h1 className="text-3xl font-semibold tracking-tight">
+            Estado de tu compra
+          </h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Aquí puedes consultar qué ocurrió con el intento de pago.
+          </p>
+        </div>
+        <PaymentStatusPanel
+          status={paymentStatus}
+          onViewOrders={async () => {
+            await Promise.all([
+              queryClient.invalidateQueries({
+                queryKey: ORDERS_QUERY_KEY,
+              }),
+              queryClient.invalidateQueries({
+                queryKey: PENDING_PAYMENTS_QUERY_KEY,
+              }),
+            ])
+            navigate({ to: "/myaccount/orders" })
+          }}
+          onContinue={() => {
+            setPaymentStatus(null)
+            if (paymentStatus === "PENDING") {
+              navigate({ to: "/" })
+            }
+          }}
+        />
+      </div>
     )
   }
 
@@ -309,7 +501,12 @@ export function RouteComponent() {
   const summaryLines = session
     ? session.items.map((item) => ({
         key: item.productId ?? item.sku,
-        name: item.name,
+        name: productTitle({
+          brand: item.brand,
+          name: item.name,
+          reference: item.reference,
+          color: item.color,
+        }),
         quantity: item.quantity,
         lineTotal: item.lineTotal,
       }))

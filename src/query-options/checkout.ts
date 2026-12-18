@@ -3,15 +3,20 @@ import {
   cancelCheckoutSession,
   completeMockCheckout,
   createCheckoutSession,
+  startWompiPayment,
   validateCheckoutSession,
 } from "#/services/checkout"
 import type {
   CheckoutInput,
   CheckoutResult,
   CheckoutSession,
+  WompiCheckout,
 } from "#/services/checkout"
 import { CART_QUERY_KEY } from "#/query-options/cart"
-import { ORDERS_QUERY_KEY } from "#/query-options/orders"
+import {
+  ORDERS_QUERY_KEY,
+  PENDING_PAYMENTS_QUERY_KEY,
+} from "#/query-options/orders"
 
 export function useCreateCheckoutSession() {
   const queryClient = useQueryClient()
@@ -35,6 +40,12 @@ export function useValidateCheckoutSession() {
   })
 }
 
+export function useStartWompiPayment() {
+  return useMutation<WompiCheckout, Error, string>({
+    mutationFn: startWompiPayment,
+  })
+}
+
 export function useCancelCheckoutSession() {
   return useMutation<void, Error, string>({
     mutationFn: cancelCheckoutSession,
@@ -46,7 +57,12 @@ export function useCompleteMockCheckout() {
   return useMutation<CheckoutResult, Error, string>({
     mutationFn: completeMockCheckout,
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ORDERS_QUERY_KEY })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ORDERS_QUERY_KEY }),
+        queryClient.invalidateQueries({
+          queryKey: PENDING_PAYMENTS_QUERY_KEY,
+        }),
+      ])
     },
   })
 }
